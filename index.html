@@ -1,0 +1,661 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Python, SQL and Streamlit session guide</title><style>:root{color-scheme:light;--bg:#f6f8fb;--fg:#17223b;--mut:#5b6780;--line:#d5dce8;--acc:#0b6e69;--box:#fff}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#121826;--fg:#e6eaf3;--mut:#9ba6bd;--line:#2c3750;--acc:#5fd0c5;--box:#1a2234}}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 system-ui,sans-serif}main{max-width:820px;margin:auto;padding:24px 18px 80px}
+h1{font-size:2.1rem;line-height:1.2}h2{margin-top:56px;border-bottom:3px solid var(--acc);padding-bottom:6px}h3{margin-top:32px}a{color:var(--acc)}.n{color:var(--mut);margin:4px 0}
+.code{border:1px solid var(--line);border-radius:8px;background:var(--box);margin:12px 0}.code>div{display:flex;justify-content:space-between;padding:6px 12px;border-bottom:1px solid var(--line);color:var(--mut)}
+pre{margin:0;padding:12px;overflow-x:auto;font-size:13.5px;line-height:1.5}.t{overflow-x:auto}table{border-collapse:collapse;font-size:14px;width:100%}td,th{border-bottom:1px solid var(--line);padding:5px 8px;text-align:left}
+.k{border-left:4px solid var(--acc);padding-left:12px}summary{cursor:pointer;color:var(--acc)}
+header{background:linear-gradient(120deg,#5b2be0,#e0338a,#ff8a1f);color:#fff;padding:28px;border-radius:16px}header h1{margin:0}
+h2{border:0;color:#fff;background:var(--h);padding:10px 16px;border-radius:10px}#s1{--h:#1d5fd1}#s2{--h:#087f5b}#s3{--h:#7a35c9}#s4{--h:#c9255f}#s5{--h:#b45309}
+h3{color:#e0338a}h4{font-size:1.1rem;margin:28px 0 0;color:var(--acc)}th{background:#5b2be0;color:#fff}
+.step b{display:inline-block;width:26px;height:26px;line-height:26px;text-align:center;border-radius:50%;background:#ff8a1f;color:#1b1030;margin-right:10px}.step{margin:18px 0 0;font-weight:600}
+.code{background:#1e1b3a;color:#f1efff;border:0;overflow:hidden}.code>div{background:#322a66;color:#cfc8ff;border:0}button{background:#ffd43b;color:#1b1030;border:0;border-radius:5px;padding:2px 10px;cursor:pointer}
+pre i{font-style:normal}i.k{border:0;padding:0;color:#ff7ac6}i.s{color:#8ce99a}i.c{color:#a5a0c8}i.d{color:#ffc078}
+</style></head><body><main><header><h1>Python and SQL: from CSV to Streamlit app</h1>
+<p>A hands-on session using the Superstore data: 9,994 rows, 21 columns, orders from 2014 to 2017.</p></header>
+<p><a href="#s1">Setup</a> | <a href="#s2">Connect and import</a> | <a href="#s3">10 questions</a> | <a href="#s4">Streamlit</a> | <a href="#s5">Wrap-up</a></p>
+<p class="k">Add each step below the previous one in the file named on the cell, keeping the indentation. Run the file after its last step.</p><h2 id="s1">1. Setup</h2>
+<p class="k">CSV file → pandas (clean) → MySQL Connector or SQLAlchemy → MySQL → Streamlit</p>
+<p><b>SQLAlchemy</b> manages the connection, <b>PyMySQL</b> is the driver it uses (method B), <b>MySQL Connector</b> is the official driver used directly (method A), and <b>pandas</b> moves tables in and out. Install MySQL Server 8.0 or later (window functions need it), then:</p>
+<div class="code"><div><span>Terminal</span><button>Copy</button></div><pre><code>pip install pandas mysql-connector-python sqlalchemy pymysql cryptography streamlit</code></pre></div>
+<div class="code"><div><span>MySQL Workbench</span><button>Copy</button></div><pre><code><i class="k">CREATE</i> <i class="k">DATABASE</i> superstore_db;</code></pre></div>
+<p>Keep these files in one folder: <code>Sample - Superstore.csv</code> (rename it if yours has underscores), <code>test_mysql.py</code>, <code>load_mysql.py</code>, <code>db.py</code>, <code>test.py</code>, <code>load.py</code>, <code>queries.py</code>, <code>app.py</code>.</p>
+<h2 id="s2">2. Connect and import</h2><p>Two ways to do the same job. Teach method A first to show each step, then method B as the shortcut. Both create the same <code>orders</code> table, so rows are not duplicated.</p>
+<h3>Method A: MySQL Connector</h3><h4>test_mysql.py</h4><p class="step"><b>1</b>Import the library</p><div class="code"><div><span>test_mysql.py</span><button>Copy</button></div><pre><code><i class="k">import</i> mysql.connector</code></pre></div><p class="step"><b>2</b>Open a connection</p><div class="code"><div><span>test_mysql.py</span><button>Copy</button></div><pre><code>conn = mysql.connector.connect(host=<i class="s">&quot;localhost&quot;</i>, port=<i class="d">3306</i>,
+                               user=<i class="s">&quot;root&quot;</i>, password=<i class="s">&quot;your_password&quot;</i>)
+cur = conn.cursor()</code></pre></div><p class="step"><b>3</b>Create the database</p><div class="code"><div><span>test_mysql.py</span><button>Copy</button></div><pre><code>cur.execute(<i class="s">&quot;CREATE DATABASE IF NOT EXISTS superstore_db&quot;</i>)
+cur.execute(<i class="s">&quot;USE superstore_db&quot;</i>)</code></pre></div><p class="step"><b>4</b>Check the version</p><div class="code"><div><span>test_mysql.py</span><button>Copy</button></div><pre><code>cur.execute(<i class="s">&quot;SELECT VERSION()&quot;</i>)
+print(<i class="s">&quot;Connected to MySQL&quot;</i>, cur.fetchone()[<i class="d">0</i>])</code></pre></div><p class="step"><b>5</b>Close</p><div class="code"><div><span>test_mysql.py</span><button>Copy</button></div><pre><code>cur.close()
+conn.close()</code></pre></div><h4>load_mysql.py</h4><p class="step"><b>1</b>Import libraries</p><div class="code"><div><span>load_mysql.py</span><button>Copy</button></div><pre><code><i class="k">import</i> pandas <i class="k">as</i> pd
+<i class="k">import</i> mysql.connector</code></pre></div><p class="step"><b>2</b>Read the CSV</p><div class="code"><div><span>load_mysql.py</span><button>Copy</button></div><pre><code><i class="c"># 1. Read and clean</i>
+df = pd.read_csv(<i class="s">&quot;Sample - Superstore.csv&quot;</i>, encoding=<i class="s">&quot;latin1&quot;</i>)</code></pre></div><p class="step"><b>3</b>Clean column names</p><div class="code"><div><span>load_mysql.py</span><button>Copy</button></div><pre><code>df.columns = df.columns.str.lower().str.replace(r<i class="s">&quot;[ -]&quot;</i>, <i class="s">&quot;_&quot;</i>, regex=<i class="k">True</i>)</code></pre></div><p class="step"><b>4</b>Fix dates and postal codes</p><div class="code"><div><span>load_mysql.py</span><button>Copy</button></div><pre><code><i class="k">for</i> col <i class="k">in</i> [<i class="s">&quot;order_date&quot;</i>, <i class="s">&quot;ship_date&quot;</i>]:
+    df[col] = pd.to_datetime(df[col], format=<i class="s">&quot;%m/%d/%Y&quot;</i>).dt.date
+df[<i class="s">&quot;postal_code&quot;</i>] = df[<i class="s">&quot;postal_code&quot;</i>].astype(str).str.zfill(<i class="d">5</i>)</code></pre></div><p class="step"><b>5</b>Connect</p><div class="code"><div><span>load_mysql.py</span><button>Copy</button></div><pre><code><i class="c"># 2. Connect</i>
+conn = mysql.connector.connect(host=<i class="s">&quot;localhost&quot;</i>, user=<i class="s">&quot;root&quot;</i>,
+                               password=<i class="s">&quot;your_password&quot;</i>,
+                               database=<i class="s">&quot;superstore_db&quot;</i>)
+cur = conn.cursor()</code></pre></div><p class="step"><b>6</b>Create the table</p><div class="code"><div><span>load_mysql.py</span><button>Copy</button></div><pre><code><i class="c"># 3. Create the table</i>
+cur.execute(<i class="s">&quot;DROP TABLE IF EXISTS orders&quot;</i>)
+cur.execute(<i class="s">&quot;&quot;&quot;</i>
+<i class="k">CREATE</i> <i class="k">TABLE</i> orders (
+    row_id INT PRIMARY KEY, order_id VARCHAR(<i class="d">20</i>),
+    order_date DATE, ship_date DATE, ship_mode VARCHAR(<i class="d">30</i>),
+    customer_id VARCHAR(<i class="d">20</i>), customer_name VARCHAR(<i class="d">100</i>),
+    segment VARCHAR(<i class="d">30</i>), country VARCHAR(<i class="d">50</i>), city VARCHAR(<i class="d">50</i>),
+    state VARCHAR(<i class="d">50</i>), postal_code VARCHAR(<i class="d">5</i>), region VARCHAR(<i class="d">20</i>),
+    product_id VARCHAR(<i class="d">30</i>), category VARCHAR(<i class="d">30</i>),
+    sub_category VARCHAR(<i class="d">30</i>), product_name VARCHAR(<i class="d">255</i>),
+    sales DECIMAL(<i class="d">12</i>,<i class="d">4</i>), quantity INT,
+    discount DECIMAL(<i class="d">4</i>,<i class="d">2</i>), profit DECIMAL(<i class="d">12</i>,<i class="d">4</i>)
+)<i class="s">&quot;&quot;</i>&quot;)</code></pre></div><p class="step"><b>7</b>Write the INSERT statement</p><div class="code"><div><span>load_mysql.py</span><button>Copy</button></div><pre><code><i class="c"># 4. Insert in batches</i>
+cols = <i class="s">&quot;, &quot;</i>.join(df.columns)
+marks = <i class="s">&quot;, &quot;</i>.join([<i class="s">&quot;%s&quot;</i>] * len(df.columns))
+sql = f<i class="s">&quot;INSERT INTO orders ({cols}) VALUES ({marks})&quot;</i></code></pre></div><p class="step"><b>8</b>Insert and commit</p><div class="code"><div><span>load_mysql.py</span><button>Copy</button></div><pre><code>rows = df.astype(object).values.tolist()
+<i class="k">for</i> i <i class="k">in</i> range(<i class="d">0</i>, len(rows), <i class="d">1000</i>):</code></pre></div><p class="step"><b>9</b>Verify and close</p><div class="code"><div><span>load_mysql.py</span><button>Copy</button></div><pre><code>    cur.executemany(sql, rows[i:i + <i class="d">1000</i>])
+conn.commit()   <i class="c"># without this, nothing is saved</i>
+
+cur.execute(<i class="s">&quot;SELECT COUNT(*) FROM orders&quot;</i>)
+print(<i class="s">&quot;Rows inserted:&quot;</i>, cur.fetchone()[<i class="d">0</i>])
+cur.close()
+conn.close()</code></pre></div><p><code>%s</code> placeholders pass values safely, and <code>executemany</code> sends many rows at once.</p>
+<h3>Method B: SQLAlchemy</h3><p>Method A must have run <code>test_mysql.py</code> (or you must create the database) first.</p><h4>db.py</h4><p class="step"><b>1</b>Import</p><div class="code"><div><span>db.py</span><button>Copy</button></div><pre><code><i class="k">from</i> sqlalchemy <i class="k">import</i> create_engine, text
+<i class="k">from</i> sqlalchemy.engine <i class="k">import</i> URL</code></pre></div><p class="step"><b>2</b>Build the URL</p><div class="code"><div><span>db.py</span><button>Copy</button></div><pre><code>url = URL.create(<i class="s">&quot;mysql+pymysql&quot;</i>, username=<i class="s">&quot;root&quot;</i>,
+                 password=<i class="s">&quot;your_password&quot;</i>,   <i class="c"># change this</i>
+                 host=<i class="s">&quot;localhost&quot;</i>, port=<i class="d">3306</i>,
+                 database=<i class="s">&quot;superstore_db&quot;</i>)</code></pre></div><p class="step"><b>3</b>Create the engine</p><div class="code"><div><span>db.py</span><button>Copy</button></div><pre><code>engine = create_engine(url)</code></pre></div><p><code>URL.create</code> handles passwords containing characters like @.</p><h4>test.py</h4><p class="step"><b>1</b>Import the engine</p><div class="code"><div><span>test.py</span><button>Copy</button></div><pre><code><i class="k">from</i> db <i class="k">import</i> engine, text</code></pre></div><p class="step"><b>2</b>Run a test query</p><div class="code"><div><span>test.py</span><button>Copy</button></div><pre><code><i class="k">with</i> engine.connect() <i class="k">as</i> conn:
+    print(conn.execute(text(<i class="s">&quot;SELECT VERSION()&quot;</i>)).scalar())</code></pre></div><h4>load.py</h4><p class="step"><b>1</b>Import</p><div class="code"><div><span>load.py</span><button>Copy</button></div><pre><code><i class="k">import</i> pandas <i class="k">as</i> pd
+<i class="k">from</i> sqlalchemy.types <i class="k">import</i> Date, String
+<i class="k">from</i> db <i class="k">import</i> engine</code></pre></div><p class="step"><b>2</b>Read the CSV</p><div class="code"><div><span>load.py</span><button>Copy</button></div><pre><code>df = pd.read_csv(<i class="s">&quot;Sample - Superstore.csv&quot;</i>, encoding=<i class="s">&quot;latin1&quot;</i>)  <i class="c"># utf-8 fails</i></code></pre></div><p class="step"><b>3</b>Clean column names</p><div class="code"><div><span>load.py</span><button>Copy</button></div><pre><code>df.columns = df.columns.str.lower().str.replace(r<i class="s">&quot;[ -]&quot;</i>, <i class="s">&quot;_&quot;</i>, regex=<i class="k">True</i>)</code></pre></div><p class="step"><b>4</b>Fix dates and postal codes</p><div class="code"><div><span>load.py</span><button>Copy</button></div><pre><code><i class="k">for</i> col <i class="k">in</i> [<i class="s">&quot;order_date&quot;</i>, <i class="s">&quot;ship_date&quot;</i>]:
+    df[col] = pd.to_datetime(df[col], format=<i class="s">&quot;%m/%d/%Y&quot;</i>)
+df[<i class="s">&quot;postal_code&quot;</i>] = df[<i class="s">&quot;postal_code&quot;</i>].astype(str).str.zfill(<i class="d">5</i>)</code></pre></div><p class="step"><b>5</b>Insert with to_sql</p><div class="code"><div><span>load.py</span><button>Copy</button></div><pre><code>df.to_sql(<i class="s">&quot;orders&quot;</i>, engine, if_exists=<i class="s">&quot;replace&quot;</i>, index=<i class="k">False</i>, chunksize=<i class="d">1000</i>,
+          dtype={<i class="s">&quot;order_date&quot;</i>: Date(), <i class="s">&quot;ship_date&quot;</i>: Date(),
+                 <i class="s">&quot;postal_code&quot;</i>: String(<i class="d">5</i>)})</code></pre></div><p class="step"><b>6</b>Verify</p><div class="code"><div><span>load.py</span><button>Copy</button></div><pre><code>print(pd.read_sql(<i class="s">&quot;SELECT COUNT(*) AS total_rows FROM orders&quot;</i>, engine))</code></pre></div><p><code>to_sql</code> creates the table and inserts the rows. Expect 9994.</p>
+<h3>Which to use</h3><div class="t"><table><tr><th>Point</th><th>MySQL Connector</th><th>SQLAlchemy</th></tr><tr><td>Table creation</td><td>You write CREATE TABLE</td><td>to_sql creates it</td></tr><tr><td>Insert</td><td>executemany and commit</td><td>One to_sql call</td></tr><tr><td>Control</td><td>Full control of types and keys</td><td>No primary key by default</td></tr><tr><td>Databases</td><td>MySQL</td><td>Many, by changing the URL</td></tr></table></div>
+<div class="code"><div><span>Check in MySQL</span><button>Copy</button></div><pre><code><i class="k">USE</i> superstore_db;
+<i class="k">DESCRIBE</i> orders;
+<i class="k">SELECT</i> * <i class="k">FROM</i> orders <i class="k">LIMIT</i> <i class="d">5</i>;</code></pre></div>
+<h2 id="s3">3. Ten SQL questions</h2><p>Let learners try each one before showing the query.</p><h3>Q1. What are the overall sales, profit, orders and margin?</h3><p class="n">Concept: SUM, COUNT DISTINCT</p><div class="code"><div><span>SQL</span><button>Copy</button></div><pre><code>SELECT ROUND(SUM(sales),2) AS total_sales,
+       ROUND(SUM(profit),2) AS total_profit,
+       COUNT(DISTINCT order_id) AS total_orders,
+       ROUND(SUM(profit)/SUM(sales)*100,2) AS margin_pct
+FROM orders;</code></pre></div><details><summary>Expected result</summary><div class="t"><table class="dataframe">
+  <thead>
+    <tr style="text-align: right;">
+      <th>total_sales</th>
+      <th>total_profit</th>
+      <th>total_orders</th>
+      <th>margin_pct</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>2297200.86</td>
+      <td>286397.02</td>
+      <td>5009</td>
+      <td>12.47</td>
+    </tr>
+  </tbody>
+</table></div></details><p class="k"><b>Talking point:</b> Margin is about 12.5%: about 12 cents of profit per dollar of sales.</p><h3>Q2. Which category earns the most?</h3><p class="n">Concept: GROUP BY</p><div class="code"><div><span>SQL</span><button>Copy</button></div><pre><code>SELECT category, ROUND(SUM(sales),2) AS sales,
+       ROUND(SUM(profit),2) AS profit,
+       ROUND(SUM(profit)/SUM(sales)*100,2) AS margin_pct
+FROM orders
+GROUP BY category
+ORDER BY sales DESC;</code></pre></div><details><summary>Expected result</summary><div class="t"><table class="dataframe">
+  <thead>
+    <tr style="text-align: right;">
+      <th>category</th>
+      <th>sales</th>
+      <th>profit</th>
+      <th>margin_pct</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Technology</td>
+      <td>836154.03</td>
+      <td>145454.95</td>
+      <td>17.40</td>
+    </tr>
+    <tr>
+      <td>Furniture</td>
+      <td>741999.80</td>
+      <td>18451.27</td>
+      <td>2.49</td>
+    </tr>
+    <tr>
+      <td>Office Supplies</td>
+      <td>719047.03</td>
+      <td>122490.80</td>
+      <td>17.04</td>
+    </tr>
+  </tbody>
+</table></div></details><p class="k"><b>Talking point:</b> Furniture sells nearly as much as Technology but has only a 2.49% margin.</p><h3>Q3. Which sub-categories lose money?</h3><p class="n">Concept: HAVING</p><div class="code"><div><span>SQL</span><button>Copy</button></div><pre><code>SELECT sub_category, ROUND(SUM(sales),2) AS sales,
+       ROUND(SUM(profit),2) AS profit
+FROM orders
+GROUP BY sub_category
+HAVING SUM(profit) &lt; 0
+ORDER BY profit;</code></pre></div><details><summary>Expected result</summary><div class="t"><table class="dataframe">
+  <thead>
+    <tr style="text-align: right;">
+      <th>sub_category</th>
+      <th>sales</th>
+      <th>profit</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Tables</td>
+      <td>206965.53</td>
+      <td>-17725.48</td>
+    </tr>
+    <tr>
+      <td>Bookcases</td>
+      <td>114880.00</td>
+      <td>-3472.56</td>
+    </tr>
+    <tr>
+      <td>Supplies</td>
+      <td>46673.54</td>
+      <td>-1189.10</td>
+    </tr>
+  </tbody>
+</table></div></details><p class="k"><b>Talking point:</b> Tables, Bookcases and Supplies are loss-making. Ask learners why.</p><h3>Q4. How do the regions compare?</h3><p class="n">Concept: Aggregates by group</p><div class="code"><div><span>SQL</span><button>Copy</button></div><pre><code>SELECT region, ROUND(SUM(sales),2) AS sales,
+       ROUND(SUM(profit),2) AS profit,
+       COUNT(DISTINCT customer_id) AS customers
+FROM orders
+GROUP BY region
+ORDER BY profit DESC;</code></pre></div><details><summary>Expected result</summary><div class="t"><table class="dataframe">
+  <thead>
+    <tr style="text-align: right;">
+      <th>region</th>
+      <th>sales</th>
+      <th>profit</th>
+      <th>customers</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>West</td>
+      <td>725457.82</td>
+      <td>108418.45</td>
+      <td>686</td>
+    </tr>
+    <tr>
+      <td>East</td>
+      <td>678781.24</td>
+      <td>91522.78</td>
+      <td>674</td>
+    </tr>
+    <tr>
+      <td>South</td>
+      <td>391721.91</td>
+      <td>46749.43</td>
+      <td>512</td>
+    </tr>
+    <tr>
+      <td>Central</td>
+      <td>501239.89</td>
+      <td>39706.36</td>
+      <td>629</td>
+    </tr>
+  </tbody>
+</table></div></details><p class="k"><b>Talking point:</b> West leads. Central has more sales than South but less profit.</p><h3>Q5. Who are the top 10 customers by sales?</h3><p class="n">Concept: ORDER BY, LIMIT</p><div class="code"><div><span>SQL</span><button>Copy</button></div><pre><code>SELECT customer_id, customer_name,
+       ROUND(SUM(sales),2) AS sales,
+       ROUND(SUM(profit),2) AS profit
+FROM orders
+GROUP BY customer_id, customer_name
+ORDER BY sales DESC
+LIMIT 10;</code></pre></div><details><summary>Expected result</summary><div class="t"><table class="dataframe">
+  <thead>
+    <tr style="text-align: right;">
+      <th>customer_id</th>
+      <th>customer_name</th>
+      <th>sales</th>
+      <th>profit</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>SM-20320</td>
+      <td>Sean Miller</td>
+      <td>25043.05</td>
+      <td>-1980.74</td>
+    </tr>
+    <tr>
+      <td>TC-20980</td>
+      <td>Tamara Chand</td>
+      <td>19052.22</td>
+      <td>8981.32</td>
+    </tr>
+    <tr>
+      <td>RB-19360</td>
+      <td>Raymond Buch</td>
+      <td>15117.34</td>
+      <td>6976.10</td>
+    </tr>
+    <tr>
+      <td>TA-21385</td>
+      <td>Tom Ashbrook</td>
+      <td>14595.62</td>
+      <td>4703.79</td>
+    </tr>
+    <tr>
+      <td>AB-10105</td>
+      <td>Adrian Barton</td>
+      <td>14473.57</td>
+      <td>5444.81</td>
+    </tr>
+    <tr>
+      <td>KL-16645</td>
+      <td>Ken Lonsdale</td>
+      <td>14175.23</td>
+      <td>806.85</td>
+    </tr>
+    <tr>
+      <td>SC-20095</td>
+      <td>Sanjit Chand</td>
+      <td>14142.33</td>
+      <td>5757.41</td>
+    </tr>
+    <tr>
+      <td>HL-15040</td>
+      <td>Hunter Lopez</td>
+      <td>12873.30</td>
+      <td>5622.43</td>
+    </tr>
+    <tr>
+      <td>SE-20110</td>
+      <td>Sanjit Engle</td>
+      <td>12209.44</td>
+      <td>2650.68</td>
+    </tr>
+    <tr>
+      <td>CC-12370</td>
+      <td>Christopher Conant</td>
+      <td>12129.07</td>
+      <td>2177.05</td>
+    </tr>
+  </tbody>
+</table></div></details><p class="k"><b>Talking point:</b> The biggest customer, Sean Miller, is unprofitable. Sales and profit differ.</p><h3>Q6. How have sales grown year over year?</h3><p class="n">Concept: CTE, LAG</p><div class="code"><div><span>SQL</span><button>Copy</button></div><pre><code>WITH y AS (
+  SELECT YEAR(order_date) AS yr, SUM(sales) AS sales
+  FROM orders GROUP BY YEAR(order_date)
+)
+SELECT yr, ROUND(sales,2) AS sales,
+       ROUND((sales - LAG(sales) OVER (ORDER BY yr))
+             / LAG(sales) OVER (ORDER BY yr) * 100, 2) AS growth_pct
+FROM y
+ORDER BY yr;</code></pre></div><details><summary>Expected result</summary><div class="t"><table class="dataframe">
+  <thead>
+    <tr style="text-align: right;">
+      <th>yr</th>
+      <th>sales</th>
+      <th>growth_pct</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>2014</td>
+      <td>484247.50</td>
+      <td>NaN</td>
+    </tr>
+    <tr>
+      <td>2015</td>
+      <td>470532.51</td>
+      <td>-2.83</td>
+    </tr>
+    <tr>
+      <td>2016</td>
+      <td>609205.60</td>
+      <td>29.47</td>
+    </tr>
+    <tr>
+      <td>2017</td>
+      <td>733215.26</td>
+      <td>20.36</td>
+    </tr>
+  </tbody>
+</table></div></details><p class="k"><b>Talking point:</b> A small dip in 2015, then strong growth in 2016 and 2017.</p><h3>Q7. How does discount affect profit?</h3><p class="n">Concept: CASE WHEN</p><div class="code"><div><span>SQL</span><button>Copy</button></div><pre><code>SELECT CASE WHEN discount = 0 THEN &#x27;1. No discount&#x27;
+            WHEN discount &lt;= 0.2 THEN &#x27;2. Up to 20%&#x27;
+            WHEN discount &lt;= 0.4 THEN &#x27;3. 21 to 40%&#x27;
+            ELSE &#x27;4. Above 40%&#x27; END AS discount_band,
+       COUNT(*) AS line_items,
+       ROUND(SUM(profit),2) AS profit
+FROM orders
+GROUP BY discount_band
+ORDER BY discount_band;</code></pre></div><details><summary>Expected result</summary><div class="t"><table class="dataframe">
+  <thead>
+    <tr style="text-align: right;">
+      <th>discount_band</th>
+      <th>line_items</th>
+      <th>profit</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>1. No discount</td>
+      <td>4798</td>
+      <td>320987.60</td>
+    </tr>
+    <tr>
+      <td>2. Up to 20%</td>
+      <td>3803</td>
+      <td>100785.47</td>
+    </tr>
+    <tr>
+      <td>3. 21 to 40%</td>
+      <td>460</td>
+      <td>-35817.47</td>
+    </tr>
+    <tr>
+      <td>4. Above 40%</td>
+      <td>933</td>
+      <td>-99558.59</td>
+    </tr>
+  </tbody>
+</table></div></details><p class="k"><b>Talking point:</b> Discounts above 20% lose money overall. This is the headline finding.</p><h3>Q8. What are the top 3 products in each category?</h3><p class="n">Concept: DENSE_RANK, PARTITION BY</p><div class="code"><div><span>SQL</span><button>Copy</button></div><pre><code>WITH r AS (
+  SELECT category, product_name, SUM(sales) AS sales,
+         DENSE_RANK() OVER (PARTITION BY category
+                            ORDER BY SUM(sales) DESC) AS rnk
+  FROM orders
+  GROUP BY category, product_name
+)
+SELECT category, rnk, product_name, ROUND(sales,2) AS sales
+FROM r
+WHERE rnk &lt;= 3
+ORDER BY category, rnk;</code></pre></div><details><summary>Expected result</summary><div class="t"><table class="dataframe">
+  <thead>
+    <tr style="text-align: right;">
+      <th>category</th>
+      <th>rnk</th>
+      <th>product_name</th>
+      <th>sales</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Furniture</td>
+      <td>1</td>
+      <td>HON 5400 Series Task Chairs for Big and Tall</td>
+      <td>21870.58</td>
+    </tr>
+    <tr>
+      <td>Furniture</td>
+      <td>2</td>
+      <td>Riverside Palais Royal Lawyers Bookcase, Royale Cherry Finish</td>
+      <td>15610.97</td>
+    </tr>
+    <tr>
+      <td>Furniture</td>
+      <td>3</td>
+      <td>Bretford Rectangular Conference Table Tops</td>
+      <td>12995.29</td>
+    </tr>
+    <tr>
+      <td>Office Supplies</td>
+      <td>1</td>
+      <td>Fellowes PB500 Electric Punch Plastic Comb Binding Machine with Manual Bind</td>
+      <td>27453.38</td>
+    </tr>
+    <tr>
+      <td>Office Supplies</td>
+      <td>2</td>
+      <td>GBC DocuBind TL300 Electric Binding System</td>
+      <td>19823.48</td>
+    </tr>
+    <tr>
+      <td>Office Supplies</td>
+      <td>3</td>
+      <td>GBC Ibimaster 500 Manual ProClick Binding System</td>
+      <td>19024.50</td>
+    </tr>
+    <tr>
+      <td>Technology</td>
+      <td>1</td>
+      <td>Canon imageCLASS 2200 Advanced Copier</td>
+      <td>61599.82</td>
+    </tr>
+    <tr>
+      <td>Technology</td>
+      <td>2</td>
+      <td>Cisco TelePresence System EX90 Videoconferencing Unit</td>
+      <td>22638.48</td>
+    </tr>
+    <tr>
+      <td>Technology</td>
+      <td>3</td>
+      <td>Hewlett Packard LaserJet 3310 Copier</td>
+      <td>18839.69</td>
+    </tr>
+  </tbody>
+</table></div></details><p class="k"><b>Talking point:</b> One copier is by far the top Technology product.</p><h3>Q9. How long does each ship mode take?</h3><p class="n">Concept: DATEDIFF</p><div class="code"><div><span>SQL</span><button>Copy</button></div><pre><code>SELECT ship_mode,
+       COUNT(DISTINCT order_id) AS orders,
+       ROUND(AVG(DATEDIFF(ship_date, order_date)),2) AS avg_days
+FROM orders
+GROUP BY ship_mode
+ORDER BY avg_days;</code></pre></div><details><summary>Expected result</summary><div class="t"><table class="dataframe">
+  <thead>
+    <tr style="text-align: right;">
+      <th>ship_mode</th>
+      <th>orders</th>
+      <th>avg_days</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Same Day</td>
+      <td>264</td>
+      <td>0.04</td>
+    </tr>
+    <tr>
+      <td>First Class</td>
+      <td>787</td>
+      <td>2.18</td>
+    </tr>
+    <tr>
+      <td>Second Class</td>
+      <td>964</td>
+      <td>3.24</td>
+    </tr>
+    <tr>
+      <td>Standard Class</td>
+      <td>2994</td>
+      <td>5.01</td>
+    </tr>
+  </tbody>
+</table></div></details><p class="k"><b>Talking point:</b> Standard Class averages about 5 days and carries most orders.</p><h3>Q10. What is the monthly trend and running total?</h3><p class="n">Concept: Window SUM</p><div class="code"><div><span>SQL</span><button>Copy</button></div><pre><code>WITH m AS (
+  SELECT DATE_FORMAT(order_date,&#x27;%Y-%m&#x27;) AS month, SUM(sales) AS sales
+  FROM orders GROUP BY DATE_FORMAT(order_date,&#x27;%Y-%m&#x27;)
+)
+SELECT month, ROUND(sales,2) AS sales,
+       ROUND(SUM(sales) OVER (ORDER BY month),2) AS running_total
+FROM m
+ORDER BY month;</code></pre></div><details><summary>Expected result</summary><div class="t"><table class="dataframe">
+  <thead>
+    <tr style="text-align: right;">
+      <th>month</th>
+      <th>sales</th>
+      <th>running_total</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>2014-01</td>
+      <td>14236.90</td>
+      <td>14236.90</td>
+    </tr>
+    <tr>
+      <td>2014-02</td>
+      <td>4519.89</td>
+      <td>18756.79</td>
+    </tr>
+    <tr>
+      <td>2014-03</td>
+      <td>55691.01</td>
+      <td>74447.80</td>
+    </tr>
+    <tr>
+      <td>2014-04</td>
+      <td>28295.35</td>
+      <td>102743.14</td>
+    </tr>
+    <tr>
+      <td>2014-05</td>
+      <td>23648.29</td>
+      <td>126391.43</td>
+    </tr>
+    <tr>
+      <td>2014-06</td>
+      <td>34595.13</td>
+      <td>160986.56</td>
+    </tr>
+    <tr>
+      <td>2014-07</td>
+      <td>33946.39</td>
+      <td>194932.95</td>
+    </tr>
+    <tr>
+      <td>2014-08</td>
+      <td>27909.47</td>
+      <td>222842.42</td>
+    </tr>
+    <tr>
+      <td>2014-09</td>
+      <td>81777.35</td>
+      <td>304619.77</td>
+    </tr>
+    <tr>
+      <td>2014-10</td>
+      <td>31453.39</td>
+      <td>336073.16</td>
+    </tr>
+    <tr>
+      <td>2014-11</td>
+      <td>78628.72</td>
+      <td>414701.88</td>
+    </tr>
+    <tr>
+      <td>2014-12</td>
+      <td>69545.62</td>
+      <td>484247.50</td>
+    </tr>
+  </tbody>
+</table></div><p class="n">First 12 of 48 rows.</p></details><p class="k"><b>Talking point:</b> Sales are seasonal, with peaks such as September and November 2014.</p>
+<h2 id="s4">4. Streamlit app</h2><p>Save all ten queries in one file so the app can reuse them.</p><h4>queries.py</h4><p class="step"><b>1</b>Open the dictionary and add Q1</p><div class="code"><div><span>queries.py</span><button>Copy</button></div><pre><code>QUERIES = {
+    <i class="s">&quot;Q1. What are the overall sales, profit, orders and margin?&quot;</i>: <i class="s">&quot;&quot;&quot;</i>
+<i class="k">SELECT</i> <i class="k">ROUND</i>(<i class="k">SUM</i>(sales),<i class="d">2</i>) <i class="k">AS</i> total_sales,
+       <i class="k">ROUND</i>(<i class="k">SUM</i>(profit),<i class="d">2</i>) <i class="k">AS</i> total_profit,
+       <i class="k">COUNT</i>(<i class="k">DISTINCT</i> order_id) <i class="k">AS</i> total_orders,
+       <i class="k">ROUND</i>(<i class="k">SUM</i>(profit)/<i class="k">SUM</i>(sales)*<i class="d">100</i>,<i class="d">2</i>) <i class="k">AS</i> margin_pct
+<i class="k">FROM</i> orders
+<i class="s">&quot;&quot;</i>&quot;,</code></pre></div><p class="step"><b>2</b>Add Q2</p><div class="code"><div><span>queries.py</span><button>Copy</button></div><pre><code>    <i class="s">&quot;Q2. Which category earns the most?&quot;</i>: <i class="s">&quot;&quot;&quot;</i>
+<i class="k">SELECT</i> category, <i class="k">ROUND</i>(<i class="k">SUM</i>(sales),<i class="d">2</i>) <i class="k">AS</i> sales,
+       <i class="k">ROUND</i>(<i class="k">SUM</i>(profit),<i class="d">2</i>) <i class="k">AS</i> profit,
+       <i class="k">ROUND</i>(<i class="k">SUM</i>(profit)/<i class="k">SUM</i>(sales)*<i class="d">100</i>,<i class="d">2</i>) <i class="k">AS</i> margin_pct
+<i class="k">FROM</i> orders
+<i class="k">GROUP</i> <i class="k">BY</i> category
+<i class="k">ORDER</i> <i class="k">BY</i> sales <i class="k">DESC</i>
+<i class="s">&quot;&quot;</i>&quot;,</code></pre></div><p class="step"><b>3</b>Add Q3</p><div class="code"><div><span>queries.py</span><button>Copy</button></div><pre><code>    <i class="s">&quot;Q3. Which sub-categories lose money?&quot;</i>: <i class="s">&quot;&quot;&quot;</i>
+<i class="k">SELECT</i> sub_category, <i class="k">ROUND</i>(<i class="k">SUM</i>(sales),<i class="d">2</i>) <i class="k">AS</i> sales,
+       <i class="k">ROUND</i>(<i class="k">SUM</i>(profit),<i class="d">2</i>) <i class="k">AS</i> profit
+<i class="k">FROM</i> orders
+<i class="k">GROUP</i> <i class="k">BY</i> sub_category
+<i class="k">HAVING</i> <i class="k">SUM</i>(profit) &lt; <i class="d">0</i>
+<i class="k">ORDER</i> <i class="k">BY</i> profit
+<i class="s">&quot;&quot;</i>&quot;,</code></pre></div><p class="step"><b>4</b>Add Q4</p><div class="code"><div><span>queries.py</span><button>Copy</button></div><pre><code>    <i class="s">&quot;Q4. How do the regions compare?&quot;</i>: <i class="s">&quot;&quot;&quot;</i>
+<i class="k">SELECT</i> region, <i class="k">ROUND</i>(<i class="k">SUM</i>(sales),<i class="d">2</i>) <i class="k">AS</i> sales,
+       <i class="k">ROUND</i>(<i class="k">SUM</i>(profit),<i class="d">2</i>) <i class="k">AS</i> profit,
+       <i class="k">COUNT</i>(<i class="k">DISTINCT</i> customer_id) <i class="k">AS</i> customers
+<i class="k">FROM</i> orders
+<i class="k">GROUP</i> <i class="k">BY</i> region
+<i class="k">ORDER</i> <i class="k">BY</i> profit <i class="k">DESC</i>
+<i class="s">&quot;&quot;</i>&quot;,</code></pre></div><p class="step"><b>5</b>Add Q5</p><div class="code"><div><span>queries.py</span><button>Copy</button></div><pre><code>    <i class="s">&quot;Q5. Who are the top 10 customers by sales?&quot;</i>: <i class="s">&quot;&quot;&quot;</i>
+<i class="k">SELECT</i> customer_id, customer_name,
+       <i class="k">ROUND</i>(<i class="k">SUM</i>(sales),<i class="d">2</i>) <i class="k">AS</i> sales,
+       <i class="k">ROUND</i>(<i class="k">SUM</i>(profit),<i class="d">2</i>) <i class="k">AS</i> profit
+<i class="k">FROM</i> orders
+<i class="k">GROUP</i> <i class="k">BY</i> customer_id, customer_name
+<i class="k">ORDER</i> <i class="k">BY</i> sales <i class="k">DESC</i>
+<i class="k">LIMIT</i> <i class="d">10</i>
+<i class="s">&quot;&quot;</i>&quot;,</code></pre></div><p class="step"><b>6</b>Add Q6</p><div class="code"><div><span>queries.py</span><button>Copy</button></div><pre><code>    <i class="s">&quot;Q6. How have sales grown year over year?&quot;</i>: <i class="s">&quot;&quot;&quot;</i>
+<i class="k">WITH</i> y <i class="k">AS</i> (
+  <i class="k">SELECT</i> YEAR(order_date) <i class="k">AS</i> yr, <i class="k">SUM</i>(sales) <i class="k">AS</i> sales
+  <i class="k">FROM</i> orders <i class="k">GROUP</i> <i class="k">BY</i> YEAR(order_date)
+)
+<i class="k">SELECT</i> yr, <i class="k">ROUND</i>(sales,<i class="d">2</i>) <i class="k">AS</i> sales,
+       <i class="k">ROUND</i>((sales - LAG(sales) <i class="k">OVER</i> (<i class="k">ORDER</i> <i class="k">BY</i> yr))
+             / LAG(sales) <i class="k">OVER</i> (<i class="k">ORDER</i> <i class="k">BY</i> yr) * <i class="d">100</i>, <i class="d">2</i>) <i class="k">AS</i> growth_pct
+<i class="k">FROM</i> y
+<i class="k">ORDER</i> <i class="k">BY</i> yr
+<i class="s">&quot;&quot;</i>&quot;,</code></pre></div><p class="step"><b>7</b>Add Q7</p><div class="code"><div><span>queries.py</span><button>Copy</button></div><pre><code>    <i class="s">&quot;Q7. How does discount affect profit?&quot;</i>: <i class="s">&quot;&quot;&quot;</i>
+<i class="k">SELECT</i> <i class="k">CASE</i> <i class="k">WHEN</i> discount = <i class="d">0</i> <i class="k">THEN</i> <i class="s">&#x27;1. No discount&#x27;</i>
+            <i class="k">WHEN</i> discount &lt;= <i class="d">0</i>.<i class="d">2</i> <i class="k">THEN</i> <i class="s">&#x27;2. Up to 20%&#x27;</i>
+            <i class="k">WHEN</i> discount &lt;= <i class="d">0</i>.<i class="d">4</i> <i class="k">THEN</i> <i class="s">&#x27;3. 21 to 40%&#x27;</i>
+            ELSE <i class="s">&#x27;4. Above 40%&#x27;</i> <i class="k">END</i> <i class="k">AS</i> discount_band,
+       <i class="k">COUNT</i>(*) <i class="k">AS</i> line_items,
+       <i class="k">ROUND</i>(<i class="k">SUM</i>(profit),<i class="d">2</i>) <i class="k">AS</i> profit
+<i class="k">FROM</i> orders
+<i class="k">GROUP</i> <i class="k">BY</i> discount_band
+<i class="k">ORDER</i> <i class="k">BY</i> discount_band
+<i class="s">&quot;&quot;</i>&quot;,</code></pre></div><p class="step"><b>8</b>Add Q8</p><div class="code"><div><span>queries.py</span><button>Copy</button></div><pre><code>    <i class="s">&quot;Q8. What are the top 3 products in each category?&quot;</i>: <i class="s">&quot;&quot;&quot;</i>
+<i class="k">WITH</i> r <i class="k">AS</i> (
+  <i class="k">SELECT</i> category, product_name, <i class="k">SUM</i>(sales) <i class="k">AS</i> sales,
+         DENSE_RANK() <i class="k">OVER</i> (<i class="k">PARTITION</i> <i class="k">BY</i> category
+                            <i class="k">ORDER</i> <i class="k">BY</i> <i class="k">SUM</i>(sales) <i class="k">DESC</i>) <i class="k">AS</i> rnk
+  <i class="k">FROM</i> orders
+  <i class="k">GROUP</i> <i class="k">BY</i> category, product_name
+)
+<i class="k">SELECT</i> category, rnk, product_name, <i class="k">ROUND</i>(sales,<i class="d">2</i>) <i class="k">AS</i> sales
+<i class="k">FROM</i> r
+<i class="k">WHERE</i> rnk &lt;= <i class="d">3</i>
+<i class="k">ORDER</i> <i class="k">BY</i> category, rnk
+<i class="s">&quot;&quot;</i>&quot;,</code></pre></div><p class="step"><b>9</b>Add Q9</p><div class="code"><div><span>queries.py</span><button>Copy</button></div><pre><code>    <i class="s">&quot;Q9. How long does each ship mode take?&quot;</i>: <i class="s">&quot;&quot;&quot;</i>
+<i class="k">SELECT</i> ship_mode,
+       <i class="k">COUNT</i>(<i class="k">DISTINCT</i> order_id) <i class="k">AS</i> orders,
+       <i class="k">ROUND</i>(<i class="k">AVG</i>(DATEDIFF(ship_date, order_date)),<i class="d">2</i>) <i class="k">AS</i> avg_days
+<i class="k">FROM</i> orders
+<i class="k">GROUP</i> <i class="k">BY</i> ship_mode
+<i class="k">ORDER</i> <i class="k">BY</i> avg_days
+<i class="s">&quot;&quot;</i>&quot;,</code></pre></div><p class="step"><b>10</b>Add Q10</p><div class="code"><div><span>queries.py</span><button>Copy</button></div><pre><code>    <i class="s">&quot;Q10. What is the monthly trend and running total?&quot;</i>: <i class="s">&quot;&quot;&quot;</i>
+<i class="k">WITH</i> m <i class="k">AS</i> (
+  <i class="k">SELECT</i> DATE_FORMAT(order_date,<i class="s">&#x27;%Y-%m&#x27;</i>) <i class="k">AS</i> month, <i class="k">SUM</i>(sales) <i class="k">AS</i> sales
+  <i class="k">FROM</i> orders <i class="k">GROUP</i> <i class="k">BY</i> DATE_FORMAT(order_date,<i class="s">&#x27;%Y-%m&#x27;</i>)
+)
+<i class="k">SELECT</i> month, <i class="k">ROUND</i>(sales,<i class="d">2</i>) <i class="k">AS</i> sales,
+       <i class="k">ROUND</i>(<i class="k">SUM</i>(sales) <i class="k">OVER</i> (<i class="k">ORDER</i> <i class="k">BY</i> month),<i class="d">2</i>) <i class="k">AS</i> running_total
+<i class="k">FROM</i> m
+<i class="k">ORDER</i> <i class="k">BY</i> month
+<i class="s">&quot;&quot;</i>&quot;,
+}</code></pre></div><h4>app.py</h4><p class="step"><b>1</b>Import libraries</p><div class="code"><div><span>app.py</span><button>Copy</button></div><pre><code><i class="k">import</i> pandas <i class="k">as</i> pd
+<i class="k">import</i> streamlit <i class="k">as</i> st
+<i class="k">from</i> sqlalchemy <i class="k">import</i> bindparam
+<i class="k">from</i> db <i class="k">import</i> engine, text
+<i class="k">from</i> queries <i class="k">import</i> QUERIES</code></pre></div><p class="step"><b>2</b>Set up the page</p><div class="code"><div><span>app.py</span><button>Copy</button></div><pre><code>st.set_page_config(page_title=<i class="s">&quot;Superstore Analysis&quot;</i>, layout=<i class="s">&quot;wide&quot;</i>)
+st.title(<i class="s">&quot;Superstore Sales Analysis&quot;</i>)</code></pre></div><p class="step"><b>3</b>Run any query, with caching</p><div class="code"><div><span>app.py</span><button>Copy</button></div><pre><code>@st.cache_data(ttl=<i class="d">600</i>)
+<i class="k">def</i> run(sql):
+    <i class="k">with</i> engine.connect() <i class="k">as</i> conn:
+        <i class="k">return</i> pd.read_sql(text(sql), conn)</code></pre></div><p class="step"><b>4</b>Fetch data for chosen regions</p><div class="code"><div><span>app.py</span><button>Copy</button></div><pre><code>@st.cache_data(ttl=<i class="d">600</i>)
+<i class="k">def</i> filtered(regions):
+    q = text(<i class="s">&quot;SELECT * FROM orders WHERE region IN :r&quot;</i>).bindparams(
+        bindparam(<i class="s">&quot;r&quot;</i>, expanding=<i class="k">True</i>))
+    <i class="k">with</i> engine.connect() <i class="k">as</i> conn:
+        <i class="k">return</i> pd.read_sql(q, conn, params={<i class="s">&quot;r&quot;</i>: list(regions)})</code></pre></div><p class="step"><b>5</b>Create two tabs</p><div class="code"><div><span>app.py</span><button>Copy</button></div><pre><code>dash, qa = st.tabs([<i class="s">&quot;Dashboard&quot;</i>, <i class="s">&quot;10 SQL questions&quot;</i>])</code></pre></div><p class="step"><b>6</b>Add the region filter</p><div class="code"><div><span>app.py</span><button>Copy</button></div><pre><code><i class="k">with</i> dash:
+    all_regions = run(<i class="s">&quot;SELECT DISTINCT region FROM orders&quot;</i>)[<i class="s">&quot;region&quot;</i>].tolist()
+    picked = st.sidebar.multiselect(<i class="s">&quot;Region&quot;</i>, all_regions, default=all_regions)
+    <i class="k">if</i> <i class="k">not</i> picked:
+        st.info(<i class="s">&quot;Select at least one region in the sidebar.&quot;</i>)</code></pre></div><p class="step"><b>7</b>Show the totals</p><div class="code"><div><span>app.py</span><button>Copy</button></div><pre><code>    <i class="k">else</i>:
+        df = filtered(tuple(picked))
+        a, b, c = st.columns(<i class="d">3</i>)
+        a.metric(<i class="s">&quot;Sales&quot;</i>, f<i class="s">&quot;${df[&#x27;sales&#x27;].sum():,.0f}&quot;</i>)
+        b.metric(<i class="s">&quot;Profit&quot;</i>, f<i class="s">&quot;${df[&#x27;profit&#x27;].sum():,.0f}&quot;</i>)
+        c.metric(<i class="s">&quot;Orders&quot;</i>, f<i class="s">&quot;{df[&#x27;order_id&#x27;].nunique():,}&quot;</i>)</code></pre></div><p class="step"><b>8</b>Add charts</p><div class="code"><div><span>app.py</span><button>Copy</button></div><pre><code>        st.subheader(<i class="s">&quot;Sales by category&quot;</i>)
+        st.bar_chart(df.groupby(<i class="s">&quot;category&quot;</i>)[<i class="s">&quot;sales&quot;</i>].sum())
+        st.subheader(<i class="s">&quot;Profit by sub-category&quot;</i>)
+        st.bar_chart(df.groupby(<i class="s">&quot;sub_category&quot;</i>)[<i class="s">&quot;profit&quot;</i>].sum())</code></pre></div><p class="step"><b>9</b>Build the questions tab</p><div class="code"><div><span>app.py</span><button>Copy</button></div><pre><code><i class="k">with</i> qa:
+    st.caption(<i class="s">&quot;These results cover all regions.&quot;</i>)
+    choice = st.selectbox(<i class="s">&quot;Question&quot;</i>, list(QUERIES))
+    result = run(QUERIES[choice])
+    st.dataframe(result, hide_index=<i class="k">True</i>)
+    st.code(QUERIES[choice], language=<i class="s">&quot;sql&quot;</i>)
+    st.download_button(<i class="s">&quot;Download CSV&quot;</i>, result.to_csv(index=<i class="k">False</i>), <i class="s">&quot;result.csv&quot;</i>)</code></pre></div><div class="code"><div><span>Terminal</span><button>Copy</button></div><pre><code>streamlit run app.py</code></pre></div><p>The app opens at <code>http://localhost:8501</code>.</p>
+<h2 id="s5">5. Wrap-up</h2><h3>Common errors</h3><div class="t"><table><tr><th>Error</th><th>Fix</th></tr><tr><td>UnicodeDecodeError</td><td>Read the CSV with encoding='latin1'.</td></tr><tr><td>Access denied for user</td><td>Check username and password in db.py.</td></tr><tr><td>Unknown database</td><td>Run CREATE DATABASE first.</td></tr><tr><td>Can't connect (2003)</td><td>Start the MySQL service and check the port.</td></tr><tr><td>Syntax error near OVER</td><td>Upgrade to MySQL 8.0 or later.</td></tr><tr><td>streamlit not recognised</td><td>Use python -m streamlit run app.py.</td></tr></table></div>
+<h3>Practice tasks</h3><ol><li>Find the five states with the lowest profit.</li><li>Find customers who ordered in 2016 but not in 2017.</li><li>Add a category filter to the dashboard.</li></ol></main><script>document.querySelectorAll('.code button').forEach(b=>b.onclick=()=>{const t=b.closest('.code').querySelector('code').textContent;navigator.clipboard.writeText(t).then(()=>b.textContent='Copied',()=>b.textContent='Select and copy')})</script></body></html>
